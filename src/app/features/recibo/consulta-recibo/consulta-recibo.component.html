@@ -1,0 +1,223 @@
+<app-loading-spinner
+  [visible]="cargando()"
+  [overlay]="true"
+  texto="Consultando recibos..."
+>
+</app-loading-spinner>
+
+<app-toast
+  *ngIf="toastVisible()"
+  [tipo]="toastTipo()"
+  [titulo]="toastTitulo()"
+  [mensaje]="toastMensaje()"
+  (cerrar)="toastVisible.set(false)"
+>
+</app-toast>
+
+<div class="wrapper">
+  <div class="header">
+    <div class="header-top">
+      <div class="header-brand">
+        <h1 class="title">Consulta de Recibo</h1>
+        <p class="subtitle">
+          Consulta los ASN recibidos por fecha y administra el cierre de su
+          escaneo
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <div class="forms-row">
+    <!-- Formulario de consulta por fecha -->
+    <div class="search-form">
+      <div class="form-group">
+        <label for="fechaRecibo">Fecha recibo:</label>
+        <input
+          id="fechaRecibo"
+          type="date"
+          [ngModel]="fechaInput()"
+          (ngModelChange)="fechaInput.set($event)"
+          class="form-input"
+        />
+      </div>
+
+      <div class="form-actions">
+        <app-button
+          label="Consultar"
+          type="primary"
+          size="sm"
+          [disabled]="cargando()"
+          (clicked)="consultar()"
+        >
+        </app-button>
+        <app-button
+          label="Limpiar"
+          type="ghost"
+          size="sm"
+          [disabled]="cargando()"
+          (clicked)="limpiarFormulario()"
+        >
+        </app-button>
+      </div>
+    </div>
+
+    <!-- Formulario de búsqueda por ASN -->
+    <div class="search-form asn-form">
+      <div class="form-group">
+        <label for="asnInput">ASN:</label>
+        <input
+          #asnInputRef
+          id="asnInput"
+          type="text"
+          inputmode="numeric"
+          autocomplete="off"
+          [placeholder]="
+            filas().length === 0 ? 'Consulta una fecha primero' : 'Ej. 67996'
+          "
+          [disabled]="cargando() || filas().length === 0"
+          [ngModel]="asnInput()"
+          (ngModelChange)="onAsnChange($event)"
+          (keydown.enter)="buscarAsn()"
+          class="form-input"
+        />
+      </div>
+
+      <div class="form-actions">
+        <app-button
+          label="Buscar"
+          type="primary"
+          size="sm"
+          [disabled]="cargando() || filas().length === 0"
+          (clicked)="buscarAsn()"
+        >
+        </app-button>
+      </div>
+    </div>
+  </div>
+
+  @if (consultado()) {
+    <div class="header-bottom">
+      <p class="count">
+        {{ filas().length }} registro(s) para {{ fechaConsultaTexto() }}
+      </p>
+    </div>
+
+    <!-- TABLA DE RECIBOS -->
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            @for (col of columnas; track col.campo) {
+              <th [attr.data-tipo]="col.tipo">{{ col.etiqueta }}</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (fila of filas(); track fila.asn) {
+            <tr
+              class="selectable-row"
+              [class.selected-row]="asnSeleccionado()?.asn === fila.asn"
+              (click)="seleccionarFila(fila)"
+              title="Seleccionar ASN"
+            >
+              @for (col of columnas; track col.campo) {
+                <td [attr.data-tipo]="col.tipo">
+                  {{ valorCelda(fila, col) || "—" }}
+                </td>
+              }
+            </tr>
+          }
+
+          @if (filas().length === 0) {
+            <tr>
+              <td [attr.colspan]="columnas.length" class="empty">
+                Sin registros para la fecha seleccionada.
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <div class="initial-message">
+      <div class="message-icon">
+        <i class="ti ti-calendar"></i>
+      </div>
+      <h3>Selecciona una fecha</h3>
+      <p>
+        Elige la fecha de recibo y presiona Consultar para obtener la lista de
+        ASN.
+      </p>
+    </div>
+  }
+</div>
+
+<app-modal
+  [visible]="modalVisible()"
+  title="Detalle del ASN"
+  width="480px"
+  (close)="cerrarModal()"
+>
+  @if (asnSeleccionado(); as recibo) {
+    <div class="asn-detail">
+      <div class="detail-row">
+        <span class="detail-label">ASN</span>
+        <span class="detail-value">{{ recibo.asn }}</span>
+      </div>
+
+      <div class="detail-row">
+        <span class="detail-label">Estatus</span>
+        <span class="detail-value">{{ recibo.estatus || "—" }}</span>
+      </div>
+
+      <div class="detail-row">
+        <span class="detail-label">Órdenes</span>
+        <span class="detail-value">{{ recibo.ordenes }}</span>
+      </div>
+
+      <div class="detail-row">
+        <span class="detail-label">Cajas x Recibir</span>
+        <span class="detail-value">{{ recibo.cajasPorRecibir }}</span>
+      </div>
+
+      <div class="detail-row">
+        <span class="detail-label">1er Conteo</span>
+        <span class="detail-value">{{ recibo.cajasPrimerConteo }}</span>
+      </div>
+
+      <div class="detail-row">
+        <span class="detail-label">2do Conteo</span>
+        <span class="detail-value">{{ recibo.cajasSegundoConteo }}</span>
+      </div>
+
+      <div class="detail-row">
+        <span class="detail-label">Diferencia</span>
+        <span
+          class="detail-value"
+          [class.detail-danger]="recibo.diferenciaPrimerVsSegundo !== 0"
+        >
+          {{ recibo.diferenciaPrimerVsSegundo }}
+        </span>
+      </div>
+    </div>
+
+    <div class="modal-actions">
+      <app-button
+        label="Borrar escaneo"
+        type="primary"
+        size="sm"
+        [disabled]="procesando()"
+        (clicked)="borrarEscaneo()"
+      >
+      </app-button>
+      <app-button
+        label="Cerrar escaneo"
+        type="primary"
+        size="sm"
+        [disabled]="procesando()"
+        (clicked)="cerrarEscaneo()"
+      >
+      </app-button>
+    </div>
+  }
+</app-modal>

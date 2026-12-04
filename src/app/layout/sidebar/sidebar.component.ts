@@ -69,6 +69,7 @@ export class SidebarComponent {
     70: 'ti ti-calendar-week',
     80: 'ti ti-truck-return',
     90: 'ti ti-category-2',
+    100: 'ti ti-file-text', 
     777: 'ti ti-code'
   };
 
@@ -128,6 +129,7 @@ export class SidebarComponent {
     '70-2': 'cancelaciones/reagendar-citas',
     '80-1': 'devoluciones/asigna-nota-devolucion',
     '90-1': 'catalogos/gestion-catalogo-validaciones-entrada',
+    '100-1': 'recibo/consulta-recibo',
     '777-1': 'develop/test-component'
   };
 
