@@ -88,6 +88,10 @@ export const routes: Routes = [
         path: 'panel/Ubicacion-colores',
         loadComponent: () => import('./features/panelControl/catalogo-colores/catalogo-colores.component').then(m => m.CatalogoColoresComponent)
       },
+      {
+        path: 'recibo/consulta-recibo',
+        loadComponent: () => import('./features/recibo/consulta-recibo/consulta-recibo.component').then(m => m.ConsultaReciboComponent)
+      },
 
       //camara y qr
       {
