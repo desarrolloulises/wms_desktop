@@ -139,15 +139,58 @@
   flex-shrink: 0;
 }
 
-/* ── Barra de conteo ──────────────────────────────────────────── */
-.header-bottom {
+/* ── Barra de filtros de la tabla ─────────────────────────────── */
+.results-toolbar {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  padding-top: 4px;
+  align-items: flex-end;
   gap: 16px;
   flex-wrap: wrap;
-  margin-bottom: 12px;
+  padding: 14px 16px;
+  background: var(--etc-surface);
+  border: 1px solid var(--etc-border);
+  border-radius: var(--etc-radius-lg);
+  box-shadow: var(--etc-shadow-sm);
+}
+
+.toolbar-filters {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 190px;
+}
+
+.filter-field-select {
+  min-width: 170px;
+}
+
+.filter-field label {
+  font-size: .72rem;
+  font-weight: 600;
+  color: var(--etc-text-muted);
+  text-transform: uppercase;
+  letter-spacing: .03em;
+  white-space: nowrap;
+}
+
+.filter-field app-select {
+  display: block;
+  width: 100%;
+}
+
+.toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-left: auto;
 }
 
 .count {
@@ -324,7 +367,7 @@
 
 .detail-label {
   font-size: .78rem;
-  font-weight: 500;
+  font-weight: 400;
   color: var(--etc-text-muted);
 }
 
@@ -342,9 +385,12 @@
 
 .modal-actions {
   display: flex;
-  justify-content: flex-end;
-  gap: 8px;
+  justify-content: space-between;
+  align-items: center;
+  gap: 32px;
   margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #eef2f7;
   flex-wrap: wrap;
 }
 
@@ -382,14 +428,31 @@
     max-width: 100%;
   }
 
-  .header-bottom {
+  .results-toolbar {
     flex-direction: column;
     align-items: stretch;
     gap: 12px;
   }
 
+  .toolbar-filters {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .filter-field,
+  .filter-field-select {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .toolbar-actions {
+    margin-left: 0;
+    justify-content: space-between;
+  }
+
   .modal-actions {
-    justify-content: stretch;
+    justify-content: space-between;
+    gap: 12px;
   }
 
   .modal-actions app-button {

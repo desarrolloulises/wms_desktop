@@ -21,7 +21,7 @@
         <h1 class="title">Consulta de Recibo</h1>
         <p class="subtitle">
           Consulta los ASN recibidos por fecha y administra el cierre de su
-          escaneo
+          conteo
         </p>
       </div>
     </div>
@@ -37,6 +37,7 @@
           type="date"
           [ngModel]="fechaInput()"
           (ngModelChange)="fechaInput.set($event)"
+          [disabled]="cargando() || validando()"
           class="form-input"
         />
       </div>
@@ -46,7 +47,7 @@
           label="Consultar"
           type="primary"
           size="sm"
-          [disabled]="cargando()"
+          [disabled]="cargando() || validando()"
           (clicked)="consultar()"
         >
         </app-button>
@@ -54,7 +55,7 @@
           label="Limpiar"
           type="ghost"
           size="sm"
-          [disabled]="cargando()"
+          [disabled]="cargando() || validando()"
           (clicked)="limpiarFormulario()"
         >
         </app-button>
@@ -72,11 +73,11 @@
           inputmode="numeric"
           autocomplete="off"
           [placeholder]="
-            filas().length === 0 ? 'Consulta una fecha primero' : 'Ej. 67996'
+            consultado() ? 'Ej. 67075' : 'Consulta una fecha primero'
           "
-          [disabled]="cargando() || filas().length === 0"
+          [disabled]="!consultado() || cargando() || validando()"
           [ngModel]="asnInput()"
-          (ngModelChange)="onAsnChange($event)"
+          (ngModelChange)="asnInput.set($event)"
           (keydown.enter)="buscarAsn()"
           class="form-input"
         />
@@ -84,10 +85,10 @@
 
       <div class="form-actions">
         <app-button
-          label="Buscar"
+          [label]="validando() ? 'Validando...' : 'Validar'"
           type="primary"
           size="sm"
-          [disabled]="cargando() || filas().length === 0"
+          [disabled]="!consultado() || cargando() || validando()"
           (clicked)="buscarAsn()"
         >
         </app-button>
@@ -96,42 +97,94 @@
   </div>
 
   @if (consultado()) {
-    <div class="header-bottom">
-      <p class="count">
-        {{ filas().length }} registro(s) para {{ fechaConsultaTexto() }}
-      </p>
+    <!-- Filtros de la tabla -->
+    <div class="results-toolbar">
+      <div class="toolbar-filters">
+        <div class="filter-field">
+          <label for="filtroRecibos">Buscar:</label>
+          <input
+            id="filtroRecibos"
+            type="search"
+            autocomplete="off"
+            placeholder="No. control o proveedor"
+            [ngModel]="filtroTexto()"
+            (ngModelChange)="filtroTexto.set($event)"
+            class="form-input"
+          />
+        </div>
+
+        <div class="filter-field filter-field-select">
+          <label for="filtroEstatus">Estatus:</label>
+          <app-select
+            id="filtroEstatus"
+            [value]="filtroEstatus()"
+            [options]="estatusOptions()"
+            placeholder="Todos los estatus"
+            size="sm"
+            (valueChange)="filtroEstatus.set($event)"
+          >
+          </app-select>
+        </div>
+      </div>
+
+      <div class="toolbar-actions">
+        <p class="count">
+          {{ filasFiltradas().length }} de {{ filas().length }} registro(s) 
+        </p>
+
+        <app-button
+          [label]="exportando() ? 'Exportando...' : 'Exportar Excel'"
+          type="ghost"
+          size="sm"
+          [disabled]="
+            exportando() || cargando() || filasFiltradas().length === 0
+          "
+          (clicked)="exportarExcel()"
+        >
+        </app-button>
+      </div>
     </div>
 
-    <!-- TABLA DE RECIBOS -->
+    <!-- TABLA DINÁMICA DE RECIBOS -->
     <div class="table-wrap">
       <table class="table">
         <thead>
           <tr>
-            @for (col of columnas; track col.campo) {
-              <th [attr.data-tipo]="col.tipo">{{ col.etiqueta }}</th>
+            @for (col of columnas(); track col.nombre) {
+              <th [attr.data-tipo]="tipoDato(col)">
+                {{ etiquetaColumna(col) }}
+              </th>
             }
           </tr>
         </thead>
         <tbody>
-          @for (fila of filas(); track fila.asn) {
+          <!-- Selección por clic deshabilitada por defecto.
+               Para activarla, actualizar `permitirSeleccionFila` a true en el componente. -->
+          @for (fila of filasFiltradas(); track $index) {
             <tr
-              class="selectable-row"
-              [class.selected-row]="asnSeleccionado()?.asn === fila.asn"
+              [class.selectable-row]="permitirSeleccionFila"
+              [class.selected-row]="esFilaSeleccionada(fila)"
+              [attr.title]="
+                permitirSeleccionFila ? 'Seleccionar ASN' : null
+              "
               (click)="seleccionarFila(fila)"
-              title="Seleccionar ASN"
             >
-              @for (col of columnas; track col.campo) {
-                <td [attr.data-tipo]="col.tipo">
+              @for (col of columnas(); track col.nombre) {
+                <td [attr.data-tipo]="tipoDato(col)">
                   {{ valorCelda(fila, col) || "—" }}
                 </td>
               }
             </tr>
           }
 
-          @if (filas().length === 0) {
+          @if (filasFiltradas().length === 0) {
             <tr>
-              <td [attr.colspan]="columnas.length" class="empty">
-                Sin registros para la fecha seleccionada.
+              <td [attr.colspan]="columnas().length || 1" class="empty">
+                @if (filas().length === 0) {
+                  Sin registros para la fecha seleccionada.
+                } @else {
+                  Sin registros que coincidan con los filtros.
+                }
               </td>
             </tr>
           }
@@ -156,68 +209,67 @@
   [visible]="modalVisible()"
   title="Detalle del ASN"
   width="480px"
+  [closeOnEscape]="!confirmacionVisible()"
   (close)="cerrarModal()"
 >
-  @if (asnSeleccionado(); as recibo) {
+  @if (detalleAsn(); as detalle) {
     <div class="asn-detail">
       <div class="detail-row">
         <span class="detail-label">ASN</span>
-        <span class="detail-value">{{ recibo.asn }}</span>
+        <span class="detail-value">{{ detalle.asn }}</span>
       </div>
 
-      <div class="detail-row">
-        <span class="detail-label">Estatus</span>
-        <span class="detail-value">{{ recibo.estatus || "—" }}</span>
-      </div>
+      @if (estatusDetalle()) {
+        <div class="detail-row">
+          <span class="detail-label">Estatus</span>
+          <span class="detail-value">{{ estatusDetalle() }}</span>
+        </div>
+      }
 
-      <div class="detail-row">
-        <span class="detail-label">Órdenes</span>
-        <span class="detail-value">{{ recibo.ordenes }}</span>
-      </div>
-
-      <div class="detail-row">
-        <span class="detail-label">Cajas x Recibir</span>
-        <span class="detail-value">{{ recibo.cajasPorRecibir }}</span>
-      </div>
-
-      <div class="detail-row">
-        <span class="detail-label">1er Conteo</span>
-        <span class="detail-value">{{ recibo.cajasPrimerConteo }}</span>
-      </div>
-
-      <div class="detail-row">
-        <span class="detail-label">2do Conteo</span>
-        <span class="detail-value">{{ recibo.cajasSegundoConteo }}</span>
-      </div>
-
-      <div class="detail-row">
-        <span class="detail-label">Diferencia</span>
-        <span
-          class="detail-value"
-          [class.detail-danger]="recibo.diferenciaPrimerVsSegundo !== 0"
-        >
-          {{ recibo.diferenciaPrimerVsSegundo }}
-        </span>
-      </div>
+      @for (col of detalle.columnas; track col.nombre) {
+        <div class="detail-row">
+          <span class="detail-label">{{ etiquetaColumna(col) }}</span>
+          <span
+            class="detail-value"
+            [class.detail-danger]="
+              esCampoDiferencia(col) && tieneDiferencia(detalle, col)
+            "
+          >
+            {{ valorDetalle(detalle, col) || "—" }}
+          </span>
+        </div>
+      }
     </div>
 
     <div class="modal-actions">
       <app-button
-        label="Borrar escaneo"
+        label="Borrar conteo"
         type="primary"
         size="sm"
         [disabled]="procesando()"
-        (clicked)="borrarEscaneo()"
+        (clicked)="solicitarBorrar()"
       >
       </app-button>
       <app-button
-        label="Cerrar escaneo"
+        label="Cerrar conteo"
         type="primary"
         size="sm"
         [disabled]="procesando()"
-        (clicked)="cerrarEscaneo()"
+        (clicked)="solicitarCerrar()"
       >
       </app-button>
     </div>
   }
 </app-modal>
+
+<app-confirm-dialog
+  [visible]="confirmacionVisible()"
+  [title]="confirmacionTitulo()"
+  [message]="confirmacionMensaje()"
+  [confirmLabel]="confirmacionLabel()"
+  [confirmType]="confirmacionTipo()"
+  [loading]="procesando()"
+  (confirm)="confirmarAccion()"
+  (cancel)="cancelarConfirmacion()"
+>
+</app-confirm-dialog>

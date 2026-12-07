@@ -1,0 +1,40 @@
+<app-modal
+  [visible]="visible"
+  [title]="title"
+  [width]="width"
+  [showCloseButton]="!loading"
+  [closeOnEscape]="!loading"
+  [closeOnBackdrop]="false"
+  (close)="onCancel()"
+>
+  <div class="confirm-content">
+    <div
+      class="confirm-icon"
+      [ngClass]="'confirm-icon--' + confirmType"
+    >
+      <i [class]="icon"></i>
+    </div>
+
+    <p class="confirm-message">{{ message }}</p>
+  </div>
+
+  <div class="confirm-actions">
+    <app-button
+      [label]="cancelLabel"
+      type="ghost"
+      size="sm"
+      [disabled]="loading"
+      (clicked)="onCancel()"
+    >
+    </app-button>
+
+    <app-button
+      [label]="loading ? 'Procesando...' : confirmLabel"
+      [type]="confirmType"
+      size="sm"
+      [disabled]="loading"
+      (clicked)="onConfirm()"
+    >
+    </app-button>
+  </div>
+</app-modal>
