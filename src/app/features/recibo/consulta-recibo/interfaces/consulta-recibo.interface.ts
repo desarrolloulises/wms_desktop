@@ -1,37 +1,42 @@
-export interface Recibo {
-  asn: number;
-  estatus: string;
-  proveedor: number;
-  /** Fecha en formato yyyy-MM-dd. */
-  fechaRecibo: string;
-  ordenes: number;
-  cajasPorRecibir: number;
-  cajasPrimerConteo: number;
-  cajasSegundoConteo: number;
-  diferenciaPrimerVsSegundo: number;
+export interface ColumnaDinamica {
+  nombre: string;
+  tipo: string;
+  /** Etiqueta amigable para mostrar en UI/exportación (opcional). */
+  etiqueta?: string;
+}
+
+export type FilaDinamica = Record<string, unknown>;
+
+export interface DatosTablaRecibo {
+  columnas: ColumnaDinamica[];
+  filas: FilaDinamica[];
 }
 
 export interface ConsultaReciboRequest {
-  /** Fecha en formato dd-MM-yyyy. */
-  fecha: string;
+  /** Fecha en formato dd-MM-yyyy (ej. 04-12-2026). */
+  fechaConsulta: string;
+  usuario: string;
 }
 
-export interface ConsultaReciboResponse {
-  success: boolean;
-  error: string;
-  code: string;
-  data: Recibo[] | null;
-}
-
-export interface AccionReciboRequest {
+export interface AccionConteoRequest {
   asn: number;
-  /** Fecha en formato dd-MM-yyyy. */
-  fecha: string;
+  usuario: string;
 }
 
-export interface AccionReciboResponse {
+export interface RespuestaApi<T> {
   success: boolean;
   error: string;
   code: string;
-  data: Recibo | null;
+  data: T | null;
 }
+
+export type ConsultaReciboResponse = RespuestaApi<DatosTablaRecibo>;
+
+export type ValidarReciboResponse = RespuestaApi<DatosTablaRecibo>;
+
+export interface AccionConteoData {
+  esCerrado?: boolean;
+  esBorrado?: boolean;
+}
+
+export type AccionConteoResponse = RespuestaApi<AccionConteoData>;
