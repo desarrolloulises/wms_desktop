@@ -1,6 +1,7 @@
 import {
   Component,
   ElementRef,
+  HostListener,
   OnInit,
   ViewChild,
   computed,
@@ -83,6 +84,9 @@ export class ConsultaReciboComponent implements OnInit {
 
   @ViewChild('asnInputRef')
   private asnInputRef?: ElementRef<HTMLInputElement>;
+
+  @ViewChild('filtroTextoRef')
+  private filtroTextoRef?: ElementRef<HTMLInputElement>;
 
   // ── Spinner / Toast ─────────────────────────────────────────────
   cargando = signal(false);
@@ -211,6 +215,79 @@ export class ConsultaReciboComponent implements OnInit {
 
   ngOnInit(): void {
     this.fechaInput.set(this.hoyISO());
+  }
+
+  // ── Atajos de teclado ───────────────────────────────────────────
+  @HostListener('window:keydown', ['$event'])
+  onKeyDown(event: KeyboardEvent): void {
+    if (event.key === 'F2') {
+      this.manejarF2(event);
+      return;
+    }
+
+    if (
+      event.key !== 'Enter' ||
+      event.repeat ||
+      event.ctrlKey ||
+      event.altKey ||
+      event.metaKey
+    ) {
+      return;
+    }
+
+    this.manejarEnter(event);
+  }
+
+  private manejarF2(event: KeyboardEvent): void {
+    if (
+      !this.consultado() ||
+      this.cargando() ||
+      this.modalVisible() ||
+      this.confirmacionVisible()
+    ) {
+      return;
+    }
+
+    event.preventDefault();
+    this.enfocarFiltro();
+  }
+
+  private manejarEnter(event: KeyboardEvent): void {
+    const objetivo =
+      event.target instanceof HTMLElement ? event.target : null;
+
+    if (this.confirmacionVisible()) {
+      // Si el foco está en un botón del diálogo, Enter activa ese botón.
+      if (objetivo?.closest('app-confirm-dialog button')) return;
+
+      event.preventDefault();
+      this.confirmarAccion();
+      return;
+    }
+
+    if (this.modalVisible() && this.detalleAsn()) {
+      // Si el foco está dentro del detalle, respeta el botón enfocado.
+      if (objetivo?.closest('.modal-card')) return;
+
+      event.preventDefault();
+      this.solicitarCerrar();
+      return;
+    }
+
+    if (document.activeElement?.id === 'asnInput') {
+      event.preventDefault();
+      this.buscarAsn();
+    }
+  }
+
+  private enfocarFiltro(): void {
+    setTimeout(() => {
+      const input = this.filtroTextoRef?.nativeElement;
+      if (!input) return;
+
+      input.focus();
+      input.select();
+    }, 0);
   }
 
   // ── Consulta ────────────────────────────────────────────────────
