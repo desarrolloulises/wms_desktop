@@ -251,21 +251,14 @@ async obtenerColorProveedor(proveedor: string): Promise<ObtenerColorProveedorRes
     const mapaProveedores = new Map<string, Set<string>>();
 
     proveedoresApi.forEach(prov => {
-      proveedores.push({ id: prov.provedor, color: prov.color });
+      proveedores.push({
+        id: prov.provedor,
+        razonSocial: prov.razonSocial ?? '',
+        color: prov.color
+      });
       mapaProveedores.set(prov.provedor, new Set(prov.celdas));
     });
 
     return { proveedores, mapaProveedores };
-  }
-
-  convertirAProveedoresAPI(
-    proveedores: ProveedorLocal[],
-    mapaProveedores: Map<string, Set<string>>
-  ): ProveedorAPI[] {
-    return proveedores.map(prov => ({
-      provedor: prov.id,
-      color: prov.color,
-      celdas: Array.from(mapaProveedores.get(prov.id) || [])
-    }));
   }
 }

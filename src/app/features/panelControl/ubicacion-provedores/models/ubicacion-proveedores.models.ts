@@ -22,6 +22,7 @@ export interface ObtenerColorProveedorResponse {
 
 export interface ProveedorAPI {
   provedor: string;
+  razonSocial: string;
   color: string;
   celdas: string[];
 }
@@ -66,6 +67,7 @@ export interface PermisoResponse {
 
 export interface ProveedorLocal {
   id: string;
+  razonSocial?: string;
   color: string;
 }
 

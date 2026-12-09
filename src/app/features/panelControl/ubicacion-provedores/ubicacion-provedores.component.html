@@ -7,92 +7,97 @@
   </app-loading-spinner>
 
   <header class="toolbar">
-    <!-- Sección Bloqueos - Solo visible si tiene permisos -->
-    @if (puedeEditarBloqueos()) {
-    <div class="toolbar-section">
-      <span class="section-title">Bloqueos</span>
-      <span class="badge bloqueo-badge" [class.selected]="proveedorSeleccionado() === '0'"
-        (click)="seleccionarProveedor('0')">
-        Bloquear
-      </span>
-    </div>
+    <!-- Fila superior: identificación y alta de proveedores -->
+    <div class="toolbar-top">
+      <div class="toolbar-heading">
+        <div class="toolbar-heading-text">
+          <h2 class="toolbar-title">Ubicación de proveedores</h2>
+          <p class="toolbar-subtitle">{{ textoAyuda() }}</p>
+        </div>
+      </div>
 
-    <div class="divider"></div>
-    }
-
-    <!-- Sección Registro de Proveedor -->
-    <div class="toolbar-section">
-      <span class="section-title">PROVEEEDOR</span>
-      
       @if (puedeEditar() && !modoEdicion()) {
       <div class="add-prov-form">
-        <input type="text" class="form-input-sm" placeholder="Nuevo proveedor..." [(ngModel)]="nuevoProveedorId"
-          (keyup.enter)="agregarProveedor()">
-        <app-button type="primary" size="sm" label="Agregar" title="Agregar nuevo proveedor"
+        <label class="add-prov-label" for="nuevo-proveedor">Nuevo proveedor</label>
+        <input id="nuevo-proveedor" type="text" class="form-input-sm" placeholder="Número de proveedor"
+          [(ngModel)]="nuevoProveedorId" (keyup.enter)="agregarProveedor()">
+        <app-button type="ghost" size="sm" label="Agregar" title="Agregar nuevo proveedor"
           (clicked)="agregarProveedor()" [disabled]="!nuevoProveedorId()">
         </app-button>
       </div>
       }
     </div>
 
-    <!-- Espaciador flexible para empujar controles a la derecha -->
-    <div class="spacer"></div>
+    <!-- Fila inferior: selección y acciones -->
+    <div class="toolbar-bottom">
+      @if (puedeEditarBloqueos()) {
+      <button type="button" class="entity-chip" [class.entity-chip--active]="esBloqueoSeleccionado()"
+        [disabled]="modoEdicion()" title="Seleccionar las celdas bloqueadas para administrarlas"
+        (click)="seleccionarProveedor('0')">
+        Bloqueos
+      </button>
+      }
 
-    <!-- Sección Selección/Eliminación/Edición - Visible en modo normal -->
-    @if (!modoEdicion()) {
-    <div class="toolbar-section toolbar-actions">
-      <!-- Mostrar información del proveedor/bloqueo seleccionado -->
-      @if (proveedorSeleccionado()) {
-      <div class="proveedor-seleccionado-info">
-        <span class="section-title">Selección:</span>
-        <span class="badge" [style.background-color]="proveedorSeleccionado() === '0' ? '#fd0b03' : colorActivo()">
-          {{ proveedorSeleccionado() === '0' ? 'Bloqueo' : proveedorSeleccionado() }}
-        </span>
-        @if (puedeEditar()) {
-          @if (proveedorSeleccionado() !== '0') {
-          <app-button type="ghost" size="sm" label="Eliminar" title="Eliminar proveedor"
-            (clicked)="confirmarEliminarProveedor()">
+      <div class="selection-area">
+        @if (proveedorSeleccionado()) {
+        <div class="selection-summary" [class.selection-summary--editing]="modoEdicion()">
+          <span class="selection-mode">{{ modoEdicion() ? 'Editando' : 'Selección' }}</span>
+
+          @if (!esBloqueoSeleccionado()) {
+          <span class="selection-color" [style.background-color]="colorActivo()"></span>
+          }
+
+          <span class="selection-name" [title]="nombreProveedorSeleccionado()">
+            {{ nombreProveedorSeleccionado() }}
+          </span>
+
+          @if (!esBloqueoSeleccionado()) {
+          <span class="selection-id">#{{ proveedorSeleccionado() }}</span>
+          }
+        </div>
+        } @else {
+        <div class="selection-empty">
+          <span>Sin selección</span>
+        </div>
+        }
+      </div>
+
+      <div class="toolbar-actions">
+        @if (!modoEdicion()) {
+          @if (proveedorSeleccionado() && puedeEditar()) {
+            @if (!esBloqueoSeleccionado()) {
+            <app-button type="ghost" size="sm" label="Eliminar" title="Eliminar proveedor"
+              (clicked)="confirmarEliminarProveedor()">
+            </app-button>
+            }
+          <app-button type="primary" size="sm"
+            [label]="esBloqueoSeleccionado() ? 'Gestionar bloqueos' : 'Editar ubicación'"
+            [title]="esBloqueoSeleccionado() ? 'Bloquear o desbloquear celdas' : 'Asignar o liberar celdas'"
+            (clicked)="activarModoEdicion()">
           </app-button>
           }
-        <app-button type="primary" size="sm" label="Editar" title="Iniciar edición"
-          (clicked)="activarModoEdicion()">
+        } @else {
+        <div class="action-switch" role="group" aria-label="Acción de edición">
+          <button type="button" class="action-option" [class.action-option--active]="accionActual() === 'bloquear'"
+            [attr.aria-pressed]="accionActual() === 'bloquear'"
+            [title]="esBloqueoSeleccionado() ? 'Bloquear celdas' : 'Asignar celdas al proveedor'"
+            (click)="cambiarAccion('bloquear')">
+            {{ esBloqueoSeleccionado() ? 'Bloquear' : 'Asignar' }}
+          </button>
+          <button type="button" class="action-option" [class.action-option--active]="accionActual() === 'desbloquear'"
+            [attr.aria-pressed]="accionActual() === 'desbloquear'"
+            [title]="esBloqueoSeleccionado() ? 'Desbloquear celdas' : 'Liberar celdas del proveedor'"
+            (click)="cambiarAccion('desbloquear')">
+            {{ esBloqueoSeleccionado() ? 'Desbloquear' : 'Liberar' }}
+          </button>
+        </div>
+
+        <app-button type="ghost" size="sm" label="Finalizar edición" title="Salir del modo edición"
+          (clicked)="salirModoEdicion()">
         </app-button>
         }
       </div>
-      }
     </div>
-    }
-
-    <!-- Controles de edición - Solo visible en modo edición -->
-    @if (modoEdicion()) {
-    <div class="toolbar-section toolbar-actions">
-      <div class="edit-controls">
-        <div class="proveedor-info">
-          <span class="section-title">Editando:</span>
-          <span class="badge" [style.background-color]="colorActivo()">
-            {{ proveedorSeleccionado() === '0' ? 'Bloqueo' : proveedorActual()?.id }}
-          </span>
-        </div>
-
-        <div class="btn-group">
-          <app-button [type]="accionActual() === 'bloquear' ? 'primary' : 'ghost'" 
-            size="sm" 
-            [label]="proveedorSeleccionado() === '0' ? 'Bloquear' : 'Asignar'"
-            (clicked)="cambiarAccion('bloquear')">
-          </app-button>
-          <app-button [type]="accionActual() === 'desbloquear' ? 'primary' : 'ghost'"
-            size="sm" 
-            [label]="proveedorSeleccionado() === '0' ? 'Desbloquear' : 'Liberar'"
-            (clicked)="cambiarAccion('desbloquear')">
-          </app-button>
-        </div>
-
-        <app-button type="secondary" size="sm" label="Finalizar" title="Salir del modo edición"
-          (clicked)="salirModoEdicion()">
-        </app-button>
-      </div>
-    </div>
-    }
   </header>
 
   <!-- Área del mapa -->
@@ -122,33 +127,19 @@
     </div>
   </main>
 
-  <!-- Modal confirmar eliminación -->
-  <div class="modal-overlay" *ngIf="mostrarModalEliminar()" (click)="cerrarModalEliminar()">
-    <div class="modal-content modal-sm" (click)="$event.stopPropagation()">
-      <div class="modal-header">
-        <h3>Eliminar Proveedor</h3>
-        <app-button type="ghost" size="sm" label="✕" title="Cerrar" (clicked)="cerrarModalEliminar()">
-        </app-button>
-      </div>
-
-      <div class="modal-body text-center">
-        @if (accionEliminarDesdeCuadricula()) {
-          <p>Al liberar todas las celdas del proveedor <strong>{{ proveedorAEliminar() }}</strong>, este quedará sin espacios asignados.</p>
-          <p class="text-muted">¿Desea eliminar completamente el proveedor <strong>{{ proveedorAEliminar() }}</strong>?</p>
-        } @else {
-          <p>¿Está seguro de eliminar el proveedor <strong>{{ proveedorAEliminar() }}</strong>?</p>
-          <p class="text-muted">Se liberarán todas las celdas asignadas a este proveedor en el servidor.</p>
-        }
-      </div>
-
-      <div class="modal-footer">
-        <app-button type="ghost" size="sm" label="Cancelar" (clicked)="cerrarModalEliminar()">
-        </app-button>
-        <app-button type="error" size="sm" label="Eliminar" (clicked)="eliminarProveedor()">
-        </app-button>
-      </div>
-    </div>
-  </div>
+  <!-- Confirmación para eliminar proveedor -->
+  <app-confirm-dialog
+    [visible]="mostrarModalEliminar()"
+    title="Eliminar proveedor"
+    [message]="mensajeEliminarProveedor()"
+    confirmLabel="Eliminar"
+    confirmType="primary"
+    icon="ti ti-trash"
+    [loading]="eliminandoProveedor()"
+    width="440px"
+    (confirm)="eliminarProveedor()"
+    (cancel)="cerrarModalEliminar()">
+  </app-confirm-dialog>
 
   <!-- Toast de notificaciones -->
   @if (mostrarToast()) {
