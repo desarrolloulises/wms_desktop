@@ -4,13 +4,21 @@ import { FormsModule } from '@angular/forms';
 import { ButtonComponent } from '../../../shared/components/button/button.component';
 import { ToastComponent } from '../../../shared/components/toast/toast.component';
 import { LoadingSpinnerComponent } from '../../../shared/components/loading-spinner/loading-spinner.component';
+import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { UbicacionProveedoresService } from './services/ubicacion-proveedores.service';
 import { ProveedorLocal } from './models/ubicacion-proveedores.models';
 
 @Component({
   selector: 'app-ubicacion-provedores',
   standalone: true,
-  imports: [CommonModule, FormsModule, ButtonComponent, ToastComponent, LoadingSpinnerComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    ButtonComponent,
+    ToastComponent,
+    LoadingSpinnerComponent,
+    ConfirmDialogComponent
+  ],
   templateUrl: './ubicacion-provedores.component.html',
   styleUrl: './ubicacion-provedores.component.css'
 })
@@ -41,7 +49,9 @@ export class UbicacionProvedoresComponent implements OnInit {
   // --- MODAL CONFIRMAR ELIMINACIÓN ---
   mostrarModalEliminar = signal(false);
   proveedorAEliminar = signal('');
+  proveedorAEliminarNombre = signal('');
   accionEliminarDesdeCuadricula = signal(false);
+  eliminandoProveedor = signal(false);
 
   // --- ESTADOS VISUALES ---
   seleccionActual = signal<Set<string>>(new Set());
@@ -55,7 +65,6 @@ export class UbicacionProvedoresComponent implements OnInit {
 
   // --- PERMISOS ---
   tienePermisoBloqueo = signal(false);
-  verificandoPermisos = signal(false);
 
   // Lógica del rectángulo de selección
   seleccionando = signal(false);
@@ -106,6 +115,56 @@ export class UbicacionProvedoresComponent implements OnInit {
     return prov?.color || '#000000';
   });
 
+  esBloqueoSeleccionado = computed(() => this.proveedorSeleccionado() === '0');
+
+  // Texto de ayuda contextual según el modo y la acción actual
+  textoAyuda = computed(() => {
+    if (this.modoEdicion()) {
+      const esBloqueo = this.esBloqueoSeleccionado();
+
+      if (this.accionActual() === 'desbloquear') {
+        return esBloqueo
+          ? 'Arrastra sobre las celdas bloqueadas para desbloquearlas.'
+          : 'Arrastra sobre las celdas del proveedor para liberarlas.';
+      }
+
+      return esBloqueo
+        ? 'Arrastra sobre las celdas libres para bloquearlas.'
+        : 'Arrastra sobre las celdas libres para asignarlas al proveedor.';
+    }
+
+    if (this.proveedorSeleccionado()) {
+      return this.esBloqueoSeleccionado()
+        ? 'Puedes bloquear o desbloquear celdas del almacén.'
+        : 'Puedes editar su ubicación o eliminar el proveedor.';
+    }
+
+    return this.puedeEditarBloqueos()
+      ? 'Selecciona un proveedor en la cuadrícula o administra los bloqueos.'
+      : 'Selecciona un proveedor en la cuadrícula para comenzar.';
+  });
+
+  // Nombre visible del proveedor seleccionado (razón social o ID como respaldo)
+  nombreProveedorSeleccionado = computed(() =>
+    this.obtenerNombreProveedor(this.proveedorSeleccionado())
+  );
+
+  mensajeEliminarProveedor = computed(() => {
+    const nombre = this.proveedorAEliminarNombre() || this.proveedorAEliminar();
+
+    if (this.accionEliminarDesdeCuadricula()) {
+      return (
+        `Al liberar todas las celdas del proveedor ${nombre}, este quedará sin espacios asignados.\n\n` +
+        `¿Desea eliminar completamente el proveedor ${nombre}?`
+      );
+    }
+
+    return (
+      `¿Está seguro de eliminar el proveedor ${nombre}?\n\n` +
+      'Se liberarán todas las celdas asignadas a este proveedor en el servidor.'
+    );
+  });
+
   // --- CICLO DE VIDA ---
 
   ngOnInit(): void {
@@ -144,10 +203,32 @@ export class UbicacionProvedoresComponent implements OnInit {
     }
   }
 
+  /**
+   * Vuelve a consultar los espacios asignados.
+   * Es el único endpoint que devuelve la razón social del proveedor,
+   * por eso se recarga después de asignar espacios.
+   */
+  async recargarEspaciosAsignados(): Promise<void> {
+    try {
+      const espaciosResponse = await this.ubicacionService.obtenerEspaciosAsignados();
+
+      const { proveedores, mapaProveedores } =
+        this.ubicacionService.procesarProveedores(espaciosResponse.provedores);
+
+      this.proveedores.set(proveedores);
+      this.mapaProveedores.set(mapaProveedores);
+    } catch (error) {
+      console.error('Error al recargar espacios asignados:', error);
+      this.mostrarNotificacion(
+        'error',
+        'Error de actualización',
+        'No se pudieron actualizar los espacios asignados'
+      );
+    }
+  }
+
   async verificarPermisos(): Promise<void> {
     try {
-      this.verificandoPermisos.set(true);
-
       // Usar el método del servicio para verificar permisos
       const tienePermiso = await this.ubicacionService.verificarPermisos();
       this.tienePermisoBloqueo.set(tienePermiso);
@@ -156,8 +237,6 @@ export class UbicacionProvedoresComponent implements OnInit {
       console.error('Error al verificar permisos:', error);
       // Por defecto, si hay error, denegar permisos de bloqueo
       this.tienePermisoBloqueo.set(false);
-    } finally {
-      this.verificandoPermisos.set(false);
     }
   }
 
@@ -228,6 +307,17 @@ export class UbicacionProvedoresComponent implements OnInit {
     }
   }
 
+  /**
+   * Devuelve la razón social del proveedor o su ID si aún no se conoce.
+   */
+  private obtenerNombreProveedor(id: string): string {
+    if (!id) return '';
+    if (id === '0') return 'Celdas bloqueadas';
+
+    const proveedor = this.proveedores().find(p => p.id === id);
+    return proveedor?.razonSocial?.trim() || id;
+  }
+
   // En ubicacion-provedores.component.ts
 
   async agregarProveedor() {
@@ -295,13 +385,7 @@ export class UbicacionProvedoresComponent implements OnInit {
     }
   }
 
-  // Colores temporales al crear un provedor en lo que el servidor nos proporciona el color asignado
-  generarColorAleatorio(): string {
-    const colores = ['#0bfd03', '#0078d7', '#6f42c1', '#f0ad4e', '#c1428c', '#4ed0f0', '#4259c1', '#c5f04e', '#fd7e14', '#20c997'];
-    return colores[Math.floor(Math.random() * colores.length)];
-  }
-
-  confirmarEliminarProveedor(desdeCuadricula: boolean = false) {
+  confirmarEliminarProveedor(desdeCuadricula: boolean = false, nombreProveedor?: string) {
     if (!this.puedeEditar()) {
       this.mostrarNotificacion('error', 'Sin permisos', 'No tiene permisos para eliminar proveedores');
       return;
@@ -318,6 +402,9 @@ export class UbicacionProvedoresComponent implements OnInit {
     }
 
     this.proveedorAEliminar.set(id);
+    this.proveedorAEliminarNombre.set(
+      nombreProveedor?.trim() || this.obtenerNombreProveedor(id)
+    );
     this.accionEliminarDesdeCuadricula.set(desdeCuadricula);
     this.mostrarModalEliminar.set(true);
   }
@@ -325,20 +412,27 @@ export class UbicacionProvedoresComponent implements OnInit {
   cerrarModalEliminar() {
     this.mostrarModalEliminar.set(false);
     this.proveedorAEliminar.set('');
+    this.proveedorAEliminarNombre.set('');
     this.accionEliminarDesdeCuadricula.set(false);
   }
 
   async eliminarProveedor() {
-    if (!this.puedeEditar()) return;
+    if (!this.puedeEditar() || this.eliminandoProveedor()) return;
 
     const id = this.proveedorAEliminar();
     if (!id || id === '0') return;
 
     try {
+      this.eliminandoProveedor.set(true);
+
       // Liberar todas las celdas del proveedor antes de eliminarlo
       const celdasProveedor = this.mapaProveedores().get(id);
       if (celdasProveedor && celdasProveedor.size > 0) {
-        await this.liberarEspaciosProveedor(id, Array.from(celdasProveedor));
+        await this.liberarEspaciosProveedor(
+          id,
+          Array.from(celdasProveedor),
+          false
+        );
       }
 
       this.proveedores.update(provs => provs.filter(p => p.id !== id));
@@ -356,10 +450,15 @@ export class UbicacionProvedoresComponent implements OnInit {
         }
       }
 
+      // Recargar para reflejar los espacios y razones sociales del servidor
+      await this.recargarEspaciosAsignados();
+
       this.cerrarModalEliminar();
     } catch (error) {
       console.error('Error al eliminar proveedor:', error);
       this.mostrarNotificacion('error', 'Error', 'No se pudo eliminar el proveedor');
+    } finally {
+      this.eliminandoProveedor.set(false);
     }
   }
 
@@ -437,23 +536,16 @@ export class UbicacionProvedoresComponent implements OnInit {
   }
 
   obtenerTooltipCelda(id: string): string {
-    const proveedoresEnCelda: string[] = [];
+    const provId = this.obtenerProveedorEnCelda(id);
 
-    this.mapaProveedores().forEach((celdas, provId) => {
-      if (celdas.has(id)) {
-        if (provId === '0') {
-          proveedoresEnCelda.push('Bloqueo');
-        } else {
-          proveedoresEnCelda.push(provId);
-        }
-      }
-    });
+    if (!provId) return '';
 
-    if (proveedoresEnCelda.length > 0) {
-      return `Proveedores: ${proveedoresEnCelda.join(', ')}`;
-    }
+    if (provId === '0') return 'Bloqueo';
 
-    return '';
+    const proveedor = this.proveedores().find(p => p.id === provId);
+    const razonSocial = proveedor?.razonSocial?.trim();
+
+    return `Proveedor: ${razonSocial || provId}`;
   }
 
   esCeldaOcupada(id: string): boolean {
@@ -627,8 +719,10 @@ export class UbicacionProvedoresComponent implements OnInit {
 
           if (celdasRestantes.size === 0) {
             // Si se liberan todas las celdas, mostrar modal de eliminación
+            const nombreProveedor = this.obtenerNombreProveedor(provId);
+
             await this.liberarEspaciosProveedor(provId, celdasSeleccionadas);
-            this.confirmarEliminarProveedor(true);
+            this.confirmarEliminarProveedor(true, nombreProveedor);
             return;
           }
         }
@@ -652,6 +746,9 @@ export class UbicacionProvedoresComponent implements OnInit {
         nuevo.set('0', celdasBloqueo);
         return nuevo;
       });
+
+      // Recargar para obtener la razón social actualizada
+      await this.recargarEspaciosAsignados();
     } catch (error: any) {
       console.error('Error al bloquear celdas:', error);
       this.mostrarNotificacion('error', 'Error al bloquear', error.message || 'No se pudieron bloquear las celdas');
@@ -670,6 +767,9 @@ export class UbicacionProvedoresComponent implements OnInit {
         nuevo.set('0', celdasBloqueo);
         return nuevo;
       });
+
+      // Recargar para reflejar los espacios y razones sociales del servidor
+      await this.recargarEspaciosAsignados();
     } catch (error: any) {
       console.error('Error al desbloquear celdas:', error);
       this.mostrarNotificacion('error', 'Error al desbloquear', error.message || 'No se pudieron desbloquear las celdas');
@@ -695,13 +795,20 @@ export class UbicacionProvedoresComponent implements OnInit {
         nuevo.set(proveedor, celdasProveedor);
         return nuevo;
       });
+
+      // Recargar para obtener la razón social actualizada
+      await this.recargarEspaciosAsignados();
     } catch (error: any) {
       console.error('Error al asignar espacio:', error);
       this.mostrarNotificacion('error', 'Error al asignar', error.message || 'No se pudo asignar el espacio');
     }
   }
 
-  async liberarEspaciosProveedor(proveedor: string, coordenadas: string[]): Promise<void> {
+  async liberarEspaciosProveedor(
+    proveedor: string,
+    coordenadas: string[],
+    recargar = true
+  ): Promise<void> {
     try {
       await this.ubicacionService.liberarEspaciosProveedor(proveedor, coordenadas);
 
@@ -713,6 +820,11 @@ export class UbicacionProvedoresComponent implements OnInit {
         nuevo.set(proveedor, celdasProveedor);
         return nuevo;
       });
+
+      // Recargar para reflejar los espacios y razones sociales del servidor
+      if (recargar) {
+        await this.recargarEspaciosAsignados();
+      }
     } catch (error: any) {
       console.error('Error al liberar espacio:', error);
       this.mostrarNotificacion('error', 'Error al liberar', error.message || 'No se pudo liberar el espacio');
