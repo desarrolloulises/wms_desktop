@@ -106,7 +106,8 @@ export class ReportesComponent {
          // console.log("rut " + rutaSSRS);
           // 3. Construimos la URL completa
           const servidor = 'http://192.168.101.191:8080/ReportServer?';
-          const urlFinal = `${servidor}${rutaSSRS}&rs:Command=Render `;
+          // const urlFinal = `${servidor}${rutaSSRS}&rs:Command=Render `;
+          const urlFinal = `${servidor}${rutaSSRS}&rs:Embed=true`;
           //console.log("url " + urlFinal);
           // console.log("🚀 Cargando URL en iframe:", urlFinal);
           // 4. Saneamos la URL para que el iframe la acepte
