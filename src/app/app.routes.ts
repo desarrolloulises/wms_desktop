@@ -93,6 +93,12 @@ export const routes: Routes = [
         loadComponent: () => import('./features/recibo/consulta-recibo/consulta-recibo.component').then(m => m.ConsultaReciboComponent)
       },
 
+      //TODO: venta de productos, eliminar posterior a la venta
+      {
+        path: 'venta/venta-producto',
+        loadComponent: () => import('./features/venta/venta-producto/venta-producto.component').then(m => m.VentaProductoComponent)
+      },
+
       //camara y qr
       {
         path: 'camaraQr/camaraQr',
