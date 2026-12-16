@@ -1,0 +1,218 @@
+<app-loading-spinner
+  [visible]="cargandoProducto() || cerrandoVenta()"
+  [overlay]="true"
+  [texto]="textoCarga()"
+>
+</app-loading-spinner>
+
+<app-toast
+  *ngIf="toastVisible()"
+  [tipo]="toastTipo()"
+  [titulo]="toastTitulo()"
+  [mensaje]="toastMensaje()"
+  [duracion]="5000"
+  (cerrar)="toastVisible.set(false)"
+>
+</app-toast>
+
+<div class="wrapper">
+  <div class="header">
+    <div class="header-top">
+      <div class="header-brand">
+        <h1 class="title">Venta de Productos</h1>
+        <p class="subtitle">
+          Escanea los productos para armar la venta y finaliza para generar el
+          folio
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <div class="forms-row">
+    <div class="search-form">
+      <div class="form-group form-group--sku">
+        <label for="skuInput">SKU:</label>
+        <input
+          #skuInputRef
+          id="skuInput"
+          type="text"
+          autocomplete="off"
+          spellcheck="false"
+          inputmode="numeric"
+          placeholder="Escanea o escribe el SKU"
+          [ngModel]="skuInput()"
+          (ngModelChange)="onSkuChange($event)"
+          (keydown.enter)="enviarSku()"
+          [disabled]="cargandoProducto() || cerrandoVenta()"
+          class="form-input"
+        />
+      </div>
+
+      <div class="form-group form-group--empleado">
+        <label for="numeroEmpleado">No. empleado (opcional):</label>
+        <input
+          id="numeroEmpleado"
+          type="text"
+          inputmode="numeric"
+          autocomplete="off"
+          maxlength="20"
+          placeholder="Ej. 302"
+          [ngModel]="numeroEmpleadoInput()"
+          (ngModelChange)="onNumeroEmpleadoChange($event)"
+          [disabled]="cargandoProducto() || cerrandoVenta()"
+          class="form-input"
+        />
+      </div>
+
+      <div class="form-actions">
+        <app-button
+          label="Enviar"
+          type="primary"
+          size="sm"
+          [disabled]="cargandoProducto() || cerrandoVenta()"
+          (clicked)="enviarSku()"
+        >
+        </app-button>
+
+        <app-button
+          label="Limpiar"
+          type="ghost"
+          size="sm"
+          [disabled]="cargandoProducto() || cerrandoVenta()"
+          (clicked)="limpiarTodo()"
+        >
+        </app-button>
+      </div>
+    </div>
+  </div>
+
+  @if (ultimoProducto(); as producto) {
+    <div class="ultimo-producto">
+      <span>Último SKU escaneado:</span>
+      <strong class="ultimo-producto-sku">{{ producto.sku }}</strong>
+      <span class="ultimo-producto-descripcion">{{ producto.descripcion || 'Sin descripción' }}</span>
+    </div>
+  }
+
+  @if (productos().length > 0) {
+    <div class="sale-container">
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th scope="col" class="cell-id">ID</th>
+            <th scope="col">SKU</th>
+            <th scope="col">Descripción</th>
+            <th scope="col">Estilo</th>
+            <th scope="col">Color</th>
+            <th scope="col">Talla</th>
+            <th scope="col" class="num">Precio</th>
+            <th scope="col" class="cell-cantidad">Cantidad</th>
+            <th scope="col" class="num">Importe</th>
+            <th scope="col" class="cell-acciones">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (producto of productos(); track producto.id) {
+            <tr>
+              <td class="cell-id">{{ producto.id }}</td>
+              <td class="cell-sku">{{ producto.sku }}</td>
+              <td class="cell-descripcion">
+                {{ producto.descripcion || "—" }}
+              </td>
+              <td>{{ producto.estilo || "—" }}</td>
+              <td>{{ producto.color || "—" }}</td>
+              <td>{{ producto.tamanio || "—" }}</td>
+              <td class="num">
+                {{ formatearMoneda(producto.precioVenta) }}
+              </td>
+              <td class="cell-cantidad">
+                <input
+                  type="number"
+                  class="quantity-input"
+                  min="1"
+                  step="1"
+                  [value]="producto.cantidad"
+                  [disabled]="cerrandoVenta()"
+                  [attr.aria-label]="'Cantidad de ' + producto.sku"
+                  (change)="cambiarCantidad(producto.id, $event)"
+                />
+              </td>
+              <td class="num">
+                {{ formatearMoneda(importe(producto)) }}
+              </td>
+              <td class="cell-acciones">
+                <app-button
+                  label="Quitar"
+                  type="ghost"
+                  size="xs"
+                  icon="ti ti-trash"
+                  [disabled]="cerrandoVenta()"
+                  (clicked)="quitarProducto(producto.id)"
+                >
+                </app-button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <div class="sale-summary">
+      <div class="summary-data">
+        <span class="summary-item">
+          <strong>{{ cantidadTotal() }}</strong> pieza(s)
+        </span>
+
+        @if (numeroEmpleadoInput().trim()) {
+          <span class="summary-item">
+            Empleado: <strong>{{ numeroEmpleadoInput() }}</strong>
+          </span>
+        }
+
+        <span class="summary-total">
+          Total: <strong>{{ formatearMoneda(totalVenta()) }}</strong>
+        </span>
+      </div>
+
+      <app-button
+        label="Finalizar venta"
+        type="primary"
+        size="md"
+        [disabled]="cerrandoVenta() || productos().length === 0"
+        (clicked)="solicitarFinalizar()"
+      >
+      </app-button>
+    </div>
+    </div>
+  } @else {
+    <div class="initial-message">
+      <div class="message-icon">
+        <i class="ti ti-shopping-cart"></i>
+      </div>
+      <h3>Escanea un SKU para comenzar</h3>
+      <p>
+        Los productos que agregues aparecerán aquí. Puedes modificar la
+        cantidad o quitar productos antes de finalizar la venta.
+      </p>
+    </div>
+  }
+
+  <p class="shortcuts-hint">
+    <span><kbd>F2</kbd> Enfocar SKU</span>
+    <span><kbd>Enter</kbd> Enviar / Confirmar cierre</span>
+  </p>
+</div>
+
+<app-confirm-dialog
+  [visible]="confirmacionVisible()"
+  title="Cerrar venta"
+  [message]="confirmacionMensaje()"
+  confirmLabel="Sí, cerrar venta"
+  confirmType="primary"
+  icon="ti ti-receipt"
+  [loading]="cerrandoVenta()"
+  (confirm)="confirmarCierre()"
+  (cancel)="cancelarCierre()"
+>
+</app-confirm-dialog>

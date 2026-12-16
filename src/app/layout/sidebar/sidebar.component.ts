@@ -70,6 +70,7 @@ export class SidebarComponent {
     80: 'ti ti-truck-return',
     90: 'ti ti-category-2',
     100: 'ti ti-file-text', 
+    120: 'ti ti-shopping-cart',
     777: 'ti ti-code'
   };
 
@@ -130,6 +131,7 @@ export class SidebarComponent {
     '80-1': 'devoluciones/asigna-nota-devolucion',
     '90-1': 'catalogos/gestion-catalogo-validaciones-entrada',
     '100-1': 'recibo/consulta-recibo',
+    '120-1': 'venta/venta-producto',
     '777-1': 'develop/test-component'
   };
 
